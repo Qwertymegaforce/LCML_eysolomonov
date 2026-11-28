@@ -1,0 +1,12 @@
+services:
+  airflow:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./eval:/opt/airflow/eval:ro
+      - ../storage/datasets:/opt/airflow/data/datasets:ro
+      - ../storage/experiments:/opt/airflow/data/experiments:ro
+    command: standalone
+    restart: unless-stopped 
