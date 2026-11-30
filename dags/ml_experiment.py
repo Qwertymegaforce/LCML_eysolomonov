@@ -1,12 +1,16 @@
 from pathlib import Path
 from datetime import datetime
+import shutil
 
 from airflow.decorators import dag, task
 from airflow.operators.python import get_current_context
+from airflow.models.baseoperator import chain
+from airflow.utils.trigger_rule import TriggerRule
 
 from pipeline.prepare import prepare_enviroment
+from pipeline.train import train_model
 from pipeline.evaluate import evaluate_model
-from pipeline.validate import validate_model
+from pipeline.validate import validate_eval_results
 from pipeline.publish import publish_model
 
 
@@ -24,36 +28,97 @@ EVAL_PATH = "/opt/airflow/eval"
     catchup=False,
     tags=["ml", "training"],
 )
-def train_model():
-    global PROJECT_ROOT, CONFIG_PATH, DATA_PATH, EVAL_PATH
-
+def full_pipeline():
     @task
-    def get_config():
+    def get_config() -> dict:
         context = get_current_context()
-        return context["dag_run"].conf
+        config = context["dag_run"].conf or {}
+
+        if not config:
+            raise ValueError("Пожалуйста, предоставьте конфигурацию эксперимента!")
+
+        return config
 
     @task
     def prepare(root: str):
         return prepare_enviroment(root)
 
-    @task
-    def evaluate(project_root: str, config_path: str, data_path: str, config: dict):
-        return evaluate_model(project_root, config_path, data_path, config)
+    @task(multiple_outputs=True)
+    def train(project_root: str, config_path: str, data_path: str, config: dict):
+        return train_model(project_root, config_path, data_path, config)
 
     @task
-    def validate(experiment_root: str, eval_path: str):
-        return validate_model(experiment_root, eval_path)
+    def evaluate(experiment_root: str, eval_path: str, sha256_experiment_df: str, config: dict):
+        return evaluate_model(experiment_root, eval_path, sha256_experiment_df, config)
+
+    @task(multiple_outputs=True)
+    def validate(evaluation_result: dict):
+        return validate_eval_results(evaluation_result)
+
+    @task.branch
+    def choose_next_step(is_valid: bool):
+        if is_valid:
+            return "publish"
+        return "skip_publish"
 
     @task
-    def publish(validation_result):
-        return publish(validation_result)
+    def publish(experiment_root: str, mlflow_run_id: str):
+        return publish_model(experiment_root, mlflow_run_id)
+
+    @task
+    def skip_publish():
+        pass
+
+    @task(trigger_rule=TriggerRule.ALL_DONE)
+    def clear_dir(experiment_root: str):
+        experiment_dir = Path(experiment_root)
+
+        for item in experiment_dir.iterdir():
+            if item.is_dir() and not item.is_symlink():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
 
 
-    config = get_config()
-    experiment_root = prepare(PROJECT_ROOT)
-    evaluate(experiment_root, CONFIG_PATH, DATA_PATH, config)
-    validation_result = validate(experiment_root, EVAL_PATH)
-    publish(validation_result)
+    config_task = get_config()
+    prepare_task = prepare(PROJECT_ROOT)
 
+    train_task = train(
+        prepare_task,
+        CONFIG_PATH,
+        DATA_PATH,
+        config_task
+    )
 
-train_model()
+    evaluate_task = evaluate(
+        prepare_task,
+        EVAL_PATH,
+        train_task['sha256_df'],
+        train_task['experiment_config']
+    )
+
+    validate_task = validate(evaluate_task)
+
+    branch_task = choose_next_step(validate_task['status'])
+
+    publish_task = publish(prepare_task, validate_task['run_id'])
+    skip_task = skip_publish()
+
+    cleanup_task = clear_dir(prepare_task)
+
+    chain(
+        config_task,
+        prepare_task,
+        train_task,
+        evaluate_task,
+        validate_task,
+        branch_task
+    )
+
+    chain(
+        branch_task,
+        [publish_task, skip_task],
+        cleanup_task
+    )
+
+full_pipeline()

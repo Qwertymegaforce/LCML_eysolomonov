@@ -1,0 +1,17 @@
+FROM apache/airflow:3.4.0-python3.12
+
+USER root
+
+RUN apt-get update && \
+    apt-get install -y git && \
+    apt-get clean
+
+USER airflow
+
+
+RUN pip install --no-cache-dir \
+    --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-3.12.txt" \
+    apache-airflow-providers-docker \
+    mlflow==3.18.0 \
+    pandas==3.1.0 \
+    scikit-learn==1.9.1

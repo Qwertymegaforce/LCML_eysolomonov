@@ -1,53 +1,45 @@
-import io
 import yaml
-import requests
-import pandas as pd
-from pathlib import Path
-from classification_app.api.utils.typing import validate_yaml_structure, validate_dataset_presence
 from fastapi import APIRouter, UploadFile, HTTPException
-
+from .utils.typing import validate_yaml_structure, validate_dataset_presence
+from .utils.dir import get_base_dir, init_counters
+from .utils.validation import (
+    file_is_not_in_csv_extension,
+    get_df_from_file,
+    get_config_from_yaml,
+    get_missing_cols,
+    get_df_classes,
+    save_data
+)
 
 router = APIRouter(tags=["Data"])
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = get_base_dir()
 
-data_path = BASE_DIR / "../../../storage/vault"
-data_path = data_path.resolve()
-
-data_path.mkdir(parents=True, exist_ok=True)
-
-counter_path_dataset = data_path / "counter_dataset.txt"
-counter_path_experiment = data_path / "counter_experiment.txt"
-
-if not counter_path_dataset.exists(): counter_path_dataset.write_text("0")
-if not counter_path_experiment.exists(): counter_path_experiment.write_text("0")
-
-counter_dataset = int(counter_path_dataset.read_text())
-counter_experiment = int(counter_path_experiment.read_text())
+counter_path_dataset, counter_dataset = init_counters(BASE_DIR, "counter_dataset.txt")
+counter_path_experiment, counter_experiment = init_counters(BASE_DIR, "counter_experiment.txt")
 
 
 @router.post("/upload-df")
 async def upload_dataset(file: UploadFile):
-    global counter_dataset
+    global counter_dataset, counter_path_dataset, BASE_DIR
 
-    if not file.filename or not file.filename.lower().endswith(".csv"):
-        raise HTTPException(400, "Поддерживаются только CSV-файлы!")
+    if file_is_not_in_csv_extension(file):
+        raise HTTPException(400, "Поддерживаются только .csv-файлы!")
 
-    try:
-        content = await file.read()
-        df = pd.read_csv(io.BytesIO(content), sep=";")
-    except:
+    try: 
+        content, df = await get_df_from_file(file)
+    except: 
         raise HTTPException(400, "Невозможно прочитать предоставленный файл!")
 
-    required_cols = {"text", "label"}
-    missing_cols = required_cols - set(df.columns)
+    if df.empty: 
+        raise HTTPException(400, "Датасет не содержит данных!")
 
-    if missing_cols: raise HTTPException(400, f"Отсутствуют необходимые столбцы: {missing_cols}")
+    missing_cols = get_missing_cols(df)
 
-    if df.empty: raise HTTPException(400, "Датасет не содержит данных!")
+    if missing_cols: 
+        raise HTTPException(400, "Отсутствует один или несколько необъодимых столбцов!")
 
-    required_classes = {"account", "payment", "technical", "other"}
-    present_classes = set(df["label"].unique())
+    present_classes, required_classes = get_df_classes(df)
 
     if present_classes != required_classes:
         raise HTTPException(
@@ -59,48 +51,37 @@ async def upload_dataset(file: UploadFile):
             )
         )
 
-    dataset_id = counter_dataset
-    file_path = data_path / "datasets" / f"dataset_{dataset_id}.csv"
-
-    file_path.write_bytes(content)
+    save_data(
+        save_dir=(BASE_DIR / 'datasets' / f'dataset_{counter_dataset}'),
+        content=content
+    )
 
     counter_dataset += 1
     counter_path_dataset.write_text(str(counter_dataset))
 
-    return {"dataset_id": dataset_id}
+    return {"dataset_id": counter_dataset - 1}
 
 
 @router.post("/updload-experiment")
 async def upload_experiment(file: UploadFile):
-    global counter_experiment
+    global counter_experiment, counter_path_experiment, BASE_DIR
 
     try:
-        content = await file.read()
-        config = yaml.safe_load(content)
+        content, config = await get_config_from_yaml(file)
     except yaml.YAMLError as e:
         raise HTTPException(400, f"Невозможно прочитать YAML: {e}")
+    except:
+        raise HTTPException(400, f"Неизвестная ошибка при чтении файла!")
 
     validate_yaml_structure(config)
-    validate_dataset_presence(config['dataset_id'], data_path)
+    validate_dataset_presence(config['dataset_id'], BASE_DIR)
 
-    experiment_id = counter_experiment
-    file_path = data_path / "datasets" / f"experiment_{experiment_id}.yaml"
+    save_data(
+        save_dir=BASE_DIR / "experiments" / f"experiment_{counter_experiment}.yaml",
+        content=content
+    )
 
-    file_path.write_bytes(content)
     counter_experiment += 1
     counter_path_dataset.write_text(str(counter_experiment))
 
-    response = requests.post(
-        "http://airflow:8080/api/v1/dags/ml_experiment/dagRuns",
-        json={
-            "conf": {
-                "experiment_id": counter_experiment - 1
-            }
-        },
-        auth=("admin", "your_password")
-    )
-
-    response.raise_for_status()
-    result = response.json()
-
-    return {"experiment_id": experiment_id}
+    return {"experiment_id": counter_experiment - 1}

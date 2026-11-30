@@ -1,12 +1,39 @@
 services:
   airflow:
-    build: .
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.airflow
     ports:
       - "8080:8080"
     volumes:
       - ./dags:/opt/airflow/dags
-      - ./eval:/opt/airflow/eval:ro
-      - ../storage/datasets:/opt/airflow/data/datasets:ro
-      - ../storage/experiments:/opt/airflow/data/experiments:ro
+      - ./eval:/opt/airflow/eval
+      - ../storage/datasets:/opt/airflow/data/datasets
+      - ./pipeline:/opt/airflow/pipeline
+      - ../storage/experiments:/opt/airflow/data/experiments
     command: standalone
-    restart: unless-stopped 
+    restart: unless-stopped
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+      PYTHONPATH: /opt/airflow
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+  mlflow:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../storage:/app/storage
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+            "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s

@@ -4,14 +4,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field, ConfigDict, ValidationError
 
 
-class PreprocessConfig(BaseModel):
-    operations: list[
-        Literal["white_space", "remove_punctuation"]
-    ]
-
-
 class EncodingConfig(BaseModel):
-    type: Literal["tfidf", "count", "hashing"]
+    type: Literal["tfidf", "count"]
     params: dict = Field(default_factory=dict)
 
 
@@ -24,20 +18,14 @@ class ModelConfig(BaseModel):
     params: dict = Field(default_factory=dict)
 
 
-class DependenciesConfig(BaseModel):
-    type: Literal["default", "custom"]
-    set: list[str] = Field(default_factory=list)
-
-
 class ExperimentConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     dataset_id: int
     experiment_name: str
-    preprocess: PreprocessConfig
+    preprocess: list[str]
     encoding: EncodingConfig
     model: ModelConfig
-    dependencies: DependenciesConfig
 
 
 def validate_yaml_structure(decoded_yaml_file: dict):
