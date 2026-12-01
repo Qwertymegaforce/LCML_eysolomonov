@@ -14,7 +14,10 @@ def publish_model(experiment_root: str, run_id):
         model_info = mlflow_sklearn.log_model(
             sk_model=model,
             name="model",
-            registered_model_name="text-classifier"
+            registered_model_name="text-classifier",
+            skops_trusted_types=[
+                "scipy.sparse._csr.csr_matrix"
+            ]
         )
 
         result = {

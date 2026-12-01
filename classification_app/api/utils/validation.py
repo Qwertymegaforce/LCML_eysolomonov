@@ -34,5 +34,6 @@ def get_df_classes(df: pd.DataFrame):
     return present_classes, required_classes
 
 
-def save_data(save_dir: Path, content):
+def save_data(save_dir: Path, content: bytes):
+    save_dir.parent.mkdir(parents=True, exist_ok=True)
     save_dir.write_bytes(content)

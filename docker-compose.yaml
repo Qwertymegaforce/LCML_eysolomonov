@@ -8,13 +8,13 @@ services:
     volumes:
       - ./dags:/opt/airflow/dags
       - ./eval:/opt/airflow/eval
-      - ../storage/datasets:/opt/airflow/data/datasets
+      - ../storage/vault/datasets:/opt/airflow/data/datasets
       - ./pipeline:/opt/airflow/pipeline
-      - ../storage/experiments:/opt/airflow/data/experiments
+      - ../storage/vault/experiments:/opt/airflow/data/experiments
     command: standalone
     restart: unless-stopped
     environment:
-      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI}
       GIT_COMMIT: ${GIT_COMMIT:-unknown}
       PYTHONPATH: /opt/airflow
     depends_on:
@@ -37,3 +37,26 @@ services:
       timeout: 5s
       retries: 10
       start_period: 60s
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.api
+    ports:
+      - "8000:8000"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    volumes:
+      - ./classification_app:/app
+      - ../storage:/storage
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    environment:
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI}

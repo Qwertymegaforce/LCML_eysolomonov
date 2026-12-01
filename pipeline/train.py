@@ -75,7 +75,7 @@ def prepare_data(df: pd.DataFrame, config: dict):
 def get_sklearn_pipeline(config: dict) -> Pipeline:
 
     encoders = {
-        "tf-idf": TfidfVectorizer,
+        "tfidf": TfidfVectorizer,
         "count": CountVectorizer,
         "hashing": HashingVectorizer
     }

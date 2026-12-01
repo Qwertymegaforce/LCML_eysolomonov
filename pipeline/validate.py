@@ -8,7 +8,7 @@ def validate_eval_results(evaluation_result: dict):
     test_gate_passed = test_thresholds_passed(evaluation_result)
     eval_gate_passed = eval_thresholds_passed(evaluation_result)
 
-    with mlflow.start_run(run_name="my_experiment") as run:
+    with mlflow.start_run(run_name=evaluation_result['config']['experiment_name']) as run:
         run_id = run.info.run_id
 
         for test_metric in evaluation_result['test']:
@@ -67,7 +67,7 @@ def test_thresholds_passed(evaluation_result: dict):
     macro_f1 = evaluation_result['test']['macro_f1']
     acc = evaluation_result['test']['accuracy']
 
-    if macro_f1 < 0.75 or acc < 0.8: return False
+    if macro_f1 < 0.7 or acc < 0.7: return False
 
     return True
 

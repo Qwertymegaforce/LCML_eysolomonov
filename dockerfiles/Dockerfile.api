@@ -1,0 +1,11 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY classification_app/requirements.txt /app/requirements.txt
+
+RUN pip install -r requirements.txt
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+# uvicorn classification_app.main:app --host 0.0.0.0 --port 8000 --reload
