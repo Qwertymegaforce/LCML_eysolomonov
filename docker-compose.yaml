@@ -47,8 +47,9 @@ services:
     depends_on:
       mlflow:
         condition: service_healthy
+    working_dir: /app/classification_app
     volumes:
-      - ./classification_app:/app
+      - ./classification_app:/app/classification_app
       - ../storage:/storage
     restart: unless-stopped
     healthcheck:
@@ -60,3 +61,4 @@ services:
       start_period: 20s
     environment:
       MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI}
+      PYTHONPATH: /app
