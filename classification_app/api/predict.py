@@ -1,8 +1,8 @@
 import logging
 import pandas as pd
 from fastapi import APIRouter, Request, HTTPException
-from api.utils.typing import PredictRequest, ModelSwitchRequest
-from api.utils.ml import switch_model
+from classification_app.api.utils.typing import PredictRequest, ModelSwitchRequest
+from classification_app.api.utils.ml import switch_model
 
 
 router = APIRouter(tags=["Predict"])
@@ -23,7 +23,8 @@ async def predict(payload: PredictRequest, request: Request):
             "text": payload.texts
         })
 
-        predictions = model.predict(data['text'].astype(str)).tolist()
+        predictions = model.predict(data['text'].astype(str))
+        predictions = list(predictions)
 
         result = {
             "predictions": predictions,

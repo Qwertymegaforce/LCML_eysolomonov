@@ -8,10 +8,6 @@ from mlflow.tracking import MlflowClient
 
 logger = logging.getLogger(__name__)
 
-class MockModel:
-    def predict(self, data):
-        return ["other"] * len(data)
-
 
 def load_model():
     try:
@@ -37,18 +33,13 @@ def load_model():
             "name": model_version.name,
             "version": model_version.version,
         }
-
         logger.info(f"Модель успешно загружена: name={model_name}, alias={model_alias}")
+        return model, model_version
+    
     except Exception:
         logger.error(f"Не удалось загрузить модель: name={model_name}, alias={model_alias}", exc_info=True)
-        logger.warning(f"Используется модель-заглушка")
-        model = MockModel()
-        model_version = {
-            "name": 'mock-model',
-            'version': 'nan'
-        }
+        raise
 
-    return model, model_version
 
 
 def load_different_model(name: str, version: str):

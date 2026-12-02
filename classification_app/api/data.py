@@ -1,9 +1,9 @@
 import yaml
 import logging
 from fastapi import APIRouter, UploadFile, HTTPException, Request
-from .utils.typing import validate_yaml_structure, validate_dataset_presence
-from .utils.dir import get_base_dir, init_counters, increment_counter
-from .utils.validation import (
+from classification_app.api.utils.typing import validate_yaml_structure, validate_dataset_presence
+from classification_app.api.utils.dir import get_base_dir, init_counters, increment_counter
+from classification_app.api.utils.validation import (
     file_is_not_in_csv_extension,
     get_df_from_file,
     get_config_from_yaml,

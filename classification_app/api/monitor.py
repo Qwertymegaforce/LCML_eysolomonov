@@ -1,6 +1,6 @@
 import logging
 from fastapi import APIRouter, Request, Query, HTTPException
-from api.utils.dir import get_request_summary
+from classification_app.api.utils.dir import get_request_summary
 
 
 router = APIRouter(tags=["Monitor"])

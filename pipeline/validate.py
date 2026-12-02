@@ -5,7 +5,7 @@ import platform
 
 
 def validate_eval_results(evaluation_result: dict):
-    test_gate_passed = test_thresholds_passed(evaluation_result)
+    test_gate_passed = thresholds_passed_test(evaluation_result)
     eval_gate_passed = eval_thresholds_passed(evaluation_result)
 
     with mlflow.start_run(run_name=evaluation_result['config']['experiment_name']) as run:
@@ -63,7 +63,7 @@ def get_installed_packages() -> dict:
 
 
 
-def test_thresholds_passed(evaluation_result: dict):
+def thresholds_passed_test(evaluation_result: dict):
     macro_f1 = evaluation_result['test']['macro_f1']
     acc = evaluation_result['test']['accuracy']
 
