@@ -16,8 +16,7 @@ def start_app():
     @app.on_event("startup")
     def startup():
         app.state.model, app.state.model_metadata = load_model()
-        logger.info("Загружена одна из версий ML-модели")
-        logger.info("Приложение успешно запущено")
+        logger.info("Приложение запущено")
 
     app.include_router(health.router)
     app.include_router(predict.router)

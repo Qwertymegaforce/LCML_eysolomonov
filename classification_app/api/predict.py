@@ -40,7 +40,7 @@ async def predict(payload: PredictRequest, request: Request):
             'level': logging.ERROR,
             'error_trace': str(e)
         })
-        raise HTTPException(500, 'Ошибка получения предсказаний!')
+        raise HTTPException(503, 'Ошибка получения предсказаний!')
 
 
 

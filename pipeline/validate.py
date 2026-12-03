@@ -76,6 +76,6 @@ def eval_thresholds_passed(evaluation_result: dict):
     abv_acc = evaluation_result['eval']['abv_acc'] 
     inv_acc = evaluation_result['eval']['inv_acc']
 
-    if abv_acc < 0.5 or inv_acc < 0.3: return False
+    if abv_acc < 0.8 or inv_acc < 0.3: return False
 
     return True

@@ -38,7 +38,7 @@ def load_model():
     
     except Exception:
         logger.error(f"Не удалось загрузить модель: name={model_name}, alias={model_alias}", exc_info=True)
-        raise
+        return None, None
 
 
 
