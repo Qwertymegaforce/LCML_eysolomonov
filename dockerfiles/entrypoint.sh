@@ -7,13 +7,15 @@ APP_PID=$!
 
 trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
 
-for i in $(seq 1 30); do
+i=0
+while [ "$i" -lt 30 ]; do
     if curl -fsS http://localhost:8000/health > /dev/null; then
         echo "Healthcheck успешно пройден!"
         wait "$APP_PID"
         exit 0
     fi
 
+    i=$((i + 1))
     sleep 2
 done
 
